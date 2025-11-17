@@ -1,0 +1,222 @@
+@page "/event-details/{id:int}"
+@using EventEase.Models
+@using EventEase.Services
+@using EventEase.Components
+@inject EventService EventService
+@inject UserSessionService UserSessionService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Event Details - EventEase</PageTitle>
+
+<div class="container py-5">
+    <UserSessionInfo />
+    
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Events</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Event Details</li>
+        </ol>
+    </nav>
+
+    @if (isLoading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (selectedEvent == null)
+    {
+        <div class="alert alert-danger" role="alert">
+            <i class="bi bi-exclamation-triangle"></i> Event not found. 
+            <a href="/">Return to Events</a>
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <div class="col-md-8">
+                <div class="card shadow-sm mb-4">
+                    <img src="@(selectedEvent.ImageUrl ?? "https://via.placeholder.com/800x400?text=Event")" 
+                         alt="@selectedEvent.Name" 
+                         class="card-img-top" 
+                         style="height: 400px; object-fit: cover;" />
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start mb-3">
+                            <div>
+                                <h1 class="card-title">@selectedEvent.Name</h1>
+                                <span class="badge bg-primary mb-3">@selectedEvent.Category</span>
+                            </div>
+                        </div>
+
+                        <hr />
+
+                        <div class="event-meta mb-4">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <h5><i class="bi bi-calendar-event"></i> Date & Time</h5>
+                                    <p class="text-muted">
+                                        @selectedEvent.EventDate.ToString("dddd, MMMM d, yyyy")
+                                        <br />
+                                        @selectedEvent.EventDate.ToString("h:mm tt")
+                                    </p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h5><i class="bi bi-geo-alt"></i> Location</h5>
+                                    <p class="text-muted">@selectedEvent.Location</p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h5><i class="bi bi-person-circle"></i> Organizer</h5>
+                                    <p class="text-muted">@selectedEvent.Organizer</p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h5><i class="bi bi-people"></i> Attendance</h5>
+                                    <p class="text-muted">
+                                        @selectedEvent.RegisteredAttendees / @selectedEvent.MaxAttendees Registered
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr />
+
+                        <h3>About This Event</h3>
+                        <p class="lead">@selectedEvent.Description</p>
+
+                        <div class="attendance-progress">
+                            <h5>Registration Status</h5>
+                            @{
+                                int percentage = selectedEvent.MaxAttendees > 0 
+                                    ? (int)((selectedEvent.RegisteredAttendees / (double)selectedEvent.MaxAttendees) * 100) 
+                                    : 0;
+                                bool isFull = selectedEvent.RegisteredAttendees >= selectedEvent.MaxAttendees;
+                            }
+                            <div class="progress mb-2" style="height: 25px;">
+                                <div class="progress-bar @(isFull ? "bg-danger" : "")" 
+                                     role="progressbar" 
+                                     style="width: @(percentage)%;" 
+                                     aria-valuenow="@selectedEvent.RegisteredAttendees" 
+                                     aria-valuemin="0" 
+                                     aria-valuemax="@selectedEvent.MaxAttendees">
+                                    @selectedEvent.RegisteredAttendees / @selectedEvent.MaxAttendees
+                                </div>
+                            </div>
+                            @if (isFull)
+                            {
+                                <div class="alert alert-warning">
+                                    <i class="bi bi-exclamation-circle"></i> This event is at full capacity
+                                </div>
+                            }
+                            else
+                            {
+                                <p class="text-success">
+                                    <i class="bi bi-check-circle"></i> @(selectedEvent.MaxAttendees - selectedEvent.RegisteredAttendees) spots remaining
+                                </p>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow-sm sticky-top" style="top: 20px;">
+                    <div class="card-body">
+                        <h4 class="card-title">Registration</h4>
+                        <p class="text-muted small">@selectedEvent.EventDate.ToString("MMMM d, yyyy")</p>
+
+                        @if (selectedEvent.RegisteredAttendees >= selectedEvent.MaxAttendees)
+                        {
+                            <button class="btn btn-secondary w-100" disabled>
+                                <i class="bi bi-x-circle"></i> Event Full
+                            </button>
+                        }
+                        else
+                        {
+                            <!-- Navigate to the registration page which contains the full form -->
+                            <a class="btn btn-primary btn-lg w-100 mb-3" href="/register/@selectedEvent.Id">
+                                <i class="bi bi-check-circle"></i> Register Now
+                            </a>
+                        }
+
+                        <a href="/" class="btn btn-outline-secondary w-100 mb-3">
+                            <i class="bi bi-arrow-left"></i> Back to Events
+                        </a>
+
+                        <hr />
+
+                        <h5>Event Details</h5>
+                        <ul class="list-unstyled small">
+                            <li class="mb-2">
+                                <strong>Category:</strong> @selectedEvent.Category
+                            </li>
+                            <li class="mb-2">
+                                <strong>Organizer:</strong> @selectedEvent.Organizer
+                            </li>
+                            <li class="mb-2">
+                                <strong>Capacity:</strong> @selectedEvent.MaxAttendees attendees
+                            </li>
+                            <li class="mb-2">
+                                <strong>Registered:</strong> @selectedEvent.RegisteredAttendees attendees
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (registrationMessage != null)
+        {
+            <div class="alert alert-@(registrationSuccess ? "success" : "warning") alert-dismissible fade show mt-4" role="alert">
+                <i class="bi bi-@(registrationSuccess ? "check-circle" : "exclamation-circle")"></i> @registrationMessage
+                <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? selectedEvent;
+    private bool isLoading = true;
+    private string? registrationMessage;
+    private bool registrationSuccess = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        selectedEvent = await EventService.GetEventByIdAsync(Id);
+        isLoading = false;
+    }
+
+    private async Task HandleRegistration()
+    {
+        if (selectedEvent == null) return;
+
+        bool success = await EventService.RegisterForEventAsync(selectedEvent.Id);
+        
+        if (success)
+        {
+            // Refresh the event data
+            selectedEvent = await EventService.GetEventByIdAsync(selectedEvent.Id);
+            registrationMessage = "Successfully registered for the event!";
+            registrationSuccess = true;
+        }
+        else
+        {
+            registrationMessage = "Unable to register. The event might be full or an error occurred.";
+            registrationSuccess = false;
+        }
+
+        // Clear message after 5 seconds
+        await Task.Delay(5000);
+        registrationMessage = null;
+    }
+
+    private void ClearMessage()
+    {
+        registrationMessage = null;
+    }
+}

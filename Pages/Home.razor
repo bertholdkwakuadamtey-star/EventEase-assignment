@@ -1,0 +1,161 @@
+﻿@page "/"
+@page "/events"
+@using EventEase.Models
+@using EventEase.Services
+@using EventEase.Components
+@inject EventService EventService
+
+<PageTitle>Events - EventEase</PageTitle>
+
+<div class="container-fluid py-5">
+    <div class="row mb-4">
+        <div class="col-md-8">
+            <h1 class="display-4">
+                <i class="bi bi-calendar-event"></i> Event Listings
+            </h1>
+            <p class="text-muted lead">Browse and discover upcoming corporate and social events</p>
+        </div>
+        <div class="col-md-4 d-flex align-items-center justify-content-end">
+            <div class="filter-group text-end">
+                <label class="form-label d-block mb-2">Filter:</label>
+                <div class="category-chips">
+                    <button class='@GetChipClass("")' @onclick='() => SelectCategory("")'>All</button>
+                    <button class='@GetChipClass("Corporate")' @onclick='() => SelectCategory("Corporate")'>Corporate</button>
+                    <button class='@GetChipClass("Social")' @onclick='() => SelectCategory("Social")'>Social</button>
+                    <button class='@GetChipClass("Workshop")' @onclick='() => SelectCategory("Workshop")'>Workshop</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+        </div>
+    }
+    else if (filteredEvents == null || !filteredEvents.Any())
+    {
+        <div class="alert alert-info" role="alert">
+            <i class="bi bi-info-circle"></i> No events found. Please try a different filter.
+        </div>
+    }
+    else
+    {
+        @* Use virtualization for large lists to improve rendering performance *@
+        @if (useVirtualize && filteredEvents.Count > 50)
+        {
+            <Virtualize Items="filteredEvents" Context="evt" ItemSize="220">
+                <ItemContent>
+                    <div class="col-md-6 col-lg-4 mb-4" style="display:block;">
+                        <EventCard Event="evt" />
+                    </div>
+                </ItemContent>
+            </Virtualize>
+        }
+        else
+        {
+            <div class="row g-4">
+                @foreach (var evt in filteredEvents)
+                {
+                    <div class="col-md-6 col-lg-4">
+                        <EventCard Event="evt" />
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<Event>? events;
+    private List<Event>? filteredEvents;
+    private string selectedCategory = "";
+    private bool isLoading = true;
+    private bool useVirtualize = true;
+
+    // Performance measurement instrumentation
+    private bool isMeasuring = false;
+    private bool measured = false;
+    private long loadMilliseconds = 0;
+    private System.Diagnostics.Stopwatch? sw;
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        // Load all events so past and registered events are visible in the list
+        events = await EventService.GetAllEventsAsync();
+        filteredEvents = events;
+        isLoading = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (isMeasuring && !measured)
+        {
+            sw?.Stop();
+            loadMilliseconds = sw?.ElapsedMilliseconds ?? 0;
+            measured = true;
+            // Trigger UI update
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task GenerateLargeListAndMeasure(int count)
+    {
+        // Start measurement
+        isMeasuring = true;
+        measured = false;
+        sw = System.Diagnostics.Stopwatch.StartNew();
+        isLoading = true;
+
+        // Generate a large list (service helper)
+        events = await EventService.GenerateLargeEventListAsync(count);
+        filteredEvents = events;
+
+        isLoading = false;
+        // After rendering completes, OnAfterRenderAsync will stop the stopwatch
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task HandleCategoryChange(ChangeEventArgs e)
+    {
+        selectedCategory = e.Value?.ToString() ?? "";
+        
+        if (string.IsNullOrEmpty(selectedCategory))
+        {
+            filteredEvents = events;
+        }
+        else
+        {
+            filteredEvents = await EventService.GetEventsByCategoryAsync(selectedCategory);
+        }
+    }
+
+    private void SelectCategory(string category)
+    {
+        selectedCategory = category;
+
+        if (string.IsNullOrEmpty(selectedCategory))
+        {
+            filteredEvents = events;
+        }
+        else
+        {
+            filteredEvents = events?.Where(e => e.Category.Equals(selectedCategory, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+    }
+
+    private string GetChipClass(string category)
+    {
+        bool active;
+        if (string.IsNullOrEmpty(category))
+            active = string.IsNullOrEmpty(selectedCategory);
+        else
+            active = string.Equals(selectedCategory, category, StringComparison.OrdinalIgnoreCase);
+
+        return $"chip btn btn-sm btn-outline-secondary me-2 {(active ? "active" : "")}";
+    }
+}

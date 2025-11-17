@@ -1,0 +1,217 @@
+@page "/register/{id:int}"
+@using EventEase.Models
+@using EventEase.Services
+@using System.ComponentModel.DataAnnotations
+@inject EventService EventService
+@inject UserSessionService UserSessionService
+@inject NavigationManager NavigationManager
+
+<PageTitle>Register for Event - EventEase</PageTitle>
+
+<div class="container py-5">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="/">Events</a></li>
+            <li class="breadcrumb-item"><a href="/event-details/@Id">Event Details</a></li>
+            <li class="breadcrumb-item active" aria-current="page">Registration</li>
+        </ol>
+    </nav>
+
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            @if (isLoading)
+            {
+                <div class="text-center">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+            }
+            else if (selectedEvent == null)
+            {
+                <div class="alert alert-danger" role="alert">
+                    <i class="bi bi-exclamation-triangle"></i> Event not found. 
+                    <a href="/">Return to Events</a>
+                </div>
+            }
+            else
+            {
+                <h1>Register for @selectedEvent.Name</h1>
+                
+                <div class="card mb-4">
+                    <div class="card-body">
+                        <h5 class="card-title">Event Information</h5>
+                        <p>
+                            <strong>Date:</strong> @selectedEvent.EventDate.ToString("dddd, MMMM d, yyyy @ h:mm tt")
+                        </p>
+                        <p>
+                            <strong>Location:</strong> @selectedEvent.Location
+                        </p>
+                        <p>
+                            <strong>Organizer:</strong> @selectedEvent.Organizer
+                        </p>
+                    </div>
+                </div>
+
+                <form>
+                    <EditForm Model="registrationData" OnValidSubmit="HandleValidSubmit">
+                        <DataAnnotationsValidator />
+                        <div class="card">
+                            <div class="card-header bg-primary text-white">
+                                <h5 class="mb-0">Registration Form</h5>
+                            </div>
+                            <div class="card-body">
+                            <div class="mb-3">
+                                <label for="fullName" class="form-label">Full Name</label>
+                                <InputText id="fullName" class="form-control" @bind-Value="registrationData.FullName" placeholder="John Doe" />
+                                <ValidationMessage For="() => registrationData.FullName" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="email" class="form-label">Email Address</label>
+                                <InputText id="email" type="email" class="form-control" @bind-Value="registrationData.Email" placeholder="john@example.com" />
+                                <ValidationMessage For="() => registrationData.Email" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="phone" class="form-label">Phone Number</label>
+                                <InputText id="phone" class="form-control" @bind-Value="registrationData.PhoneNumber" placeholder="(555) 123-4567" />
+                                <ValidationMessage For="() => registrationData.PhoneNumber" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="company" class="form-label">Company/Organization</label>
+                                <InputText id="company" class="form-control" @bind-Value="registrationData.Company" placeholder="Acme Corp" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="dietaryRestrictions" class="form-label">Dietary Restrictions (if applicable)</label>
+                                <InputText id="dietaryRestrictions" class="form-control" @bind-Value="registrationData.DietaryRestrictions" placeholder="e.g., Vegetarian, Gluten-free" />
+                            </div>
+
+                            <div class="mb-3 form-check">
+                                <InputCheckbox id="agreeTerms" class="form-check-input" @bind-Value="registrationData.AgreeToTerms" />
+                                <label class="form-check-label" for="agreeTerms">
+                                    I agree to the terms and conditions and privacy policy
+                                </label>
+                                <ValidationMessage For="() => registrationData.AgreeToTerms" />
+                            </div>
+                        </div>
+                        <div class="card-footer bg-light">
+                            <button type="submit" class="btn btn-success btn-lg" disabled="@isSubmitting">
+                                @if (isSubmitting)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                    <span>Processing...</span>
+                                }
+                                else
+                                {
+                                    <span><i class="bi bi-check-circle"></i> Complete Registration</span>
+                                }
+                            </button>
+                            <a href="/event-details/@Id" class="btn btn-outline-secondary btn-lg ms-2">
+                                Cancel
+                            </a>
+                        </div>
+                    </div>
+                    </EditForm>
+                </form>
+
+                @if (!string.IsNullOrEmpty(successMessage))
+                {
+                    <div class="alert alert-success alert-dismissible fade show mt-4" role="alert">
+                        <i class="bi bi-check-circle"></i> @successMessage
+                        <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+                    </div>
+                }
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Event? selectedEvent;
+    private bool isLoading = true;
+    private bool isSubmitting = false;
+    private string? successMessage;
+    
+    private RegistrationData registrationData = new();
+
+    private class RegistrationData
+    {
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Full name is required")]
+        [System.ComponentModel.DataAnnotations.StringLength(100, ErrorMessage = "Full name cannot exceed 100 characters")]
+        public string FullName { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Email is required")]
+        [System.ComponentModel.DataAnnotations.EmailAddress(ErrorMessage = "Please enter a valid email address")]
+        public string Email { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Phone number is required")]
+        [System.ComponentModel.DataAnnotations.Phone(ErrorMessage = "Please enter a valid phone number")]
+        public string PhoneNumber { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.StringLength(150, ErrorMessage = "Company name cannot exceed 150 characters")]
+        public string Company { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.StringLength(200, ErrorMessage = "Dietary restrictions cannot exceed 200 characters")]
+        public string DietaryRestrictions { get; set; } = string.Empty;
+
+        [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "You must agree to the terms and conditions")]
+        public bool AgreeToTerms { get; set; } = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        isLoading = true;
+        selectedEvent = await EventService.GetEventByIdAsync(Id);
+        isLoading = false;
+    }
+
+    private async Task HandleValidSubmit()
+    {
+        // Process registration
+        isSubmitting = true;
+        
+        try
+        {
+            if (selectedEvent != null)
+            {
+                // Register user in EventService
+                bool success = await EventService.RegisterForEventAsync(selectedEvent.Id);
+                
+                // Track in user session
+                await UserSessionService.RegisterForEventAsync(selectedEvent.Id);
+                
+                if (success)
+                {
+                    successMessage = $"Successfully registered for {selectedEvent.Name}! A confirmation email has been sent to {registrationData.Email}.";
+                    
+                    // Redirect to event details after a brief delay
+                    await Task.Delay(2000);
+                    NavigationManager.NavigateTo($"/event-details/{Id}");
+                }
+                else
+                {
+                    successMessage = "Registration failed. The event may be at full capacity.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            successMessage = $"An error occurred: {ex.Message}";
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private void ClearMessage()
+    {
+        successMessage = null;
+    }
+}
